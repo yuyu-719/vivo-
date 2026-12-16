@@ -1,6 +1,6 @@
 {
-  "版本": "v1.39.2",
-  "版本代码": 13902,
+  "version": "v1.39.2",
+  "versionCode": 13902,
   "zipUrl": "https://github.com/yuyu-719/vivo-/releases/download/v1.39.2/ChargeBoost-v1.39.2-user-rust-arm64.zip",
-  "更改日志": "https://raw.githubusercontent.com/yuyu-719/vivo-/main/CHANGELOG.md"
+  "changelog": "https://raw.githubusercontent.com/yuyu-719/vivo-/main/CHANGELOG.md"
 }
