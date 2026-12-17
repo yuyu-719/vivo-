@@ -13,6 +13,14 @@
 
 ---
 
+## v1.43.2 · 根治自定义壁纸选图无回调问题（`singleTop` + Android 13–17 系统相册选择器）
+
+- **根治自定义背景壁纸选图后不生效**：
+  - 定位到独立 App 原 `MainActivity` 声明为 `launchMode="singleTask"`，导致 Android 在调起系统相册 `startActivityForResult` 时直接取消回调、无法回传所选图片；现已改为 `launchMode="singleTop"`。
+  - Android 13–17 优先直调系统官方 Photo Picker（`ACTION_PICK_IMAGES`），绕过第三方相册跨任务中转；WebView 关闭本地缓存（`LOAD_NO_CACHE`）并在 `onResume` 补推壁纸刷新，确保选图瞬间 100% 生效并永久保存。
+
+---
+
 ## v1.43.1 · 修复自定义背景壁纸不生效 + 折叠「前台 App 感知联动」卡片
 
 - **彻底修复自定义背景壁纸不生效**：
