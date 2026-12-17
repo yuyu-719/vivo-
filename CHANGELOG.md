@@ -13,6 +13,18 @@
 
 ---
 
+## v1.43.4 · 全量底层 + App 深度体检与 7 项细节 Bug 根治（`clippy` 零告警）
+
+- **修复原厂托管模式日志误报「BMS 限流」刷屏**：`cbctl _loop` 此前未校验 `cfg.fcc >= 10000`，导致切原厂（`fcc=0`）时也会被出厂节点 `fcc=15600` 触发误报；现仅在模块实际接管大电流且非旁路/非满电时记录。
+- **修复「原厂预设 / 恢复原厂 / 关闭总开关」残留与缓存延迟**：
+  - `preset stock` 与 `restore` 同步清空单次临时补电目标（`once.soc`）、完整还原壳温/PEM 压制与 UEPP 覆盖层，并立即失效 `cbst` 缓存实现 WebUI 秒刷；
+  - `on` / `preset` 注入前补齐电流符号校准，状态上报 `tgt` 同步纳入低温防析锂柔充上限。
+- **修复独立 App 后台线程池泄漏**：`PlugIsland`、`FloatingHudService`、`ShortcutActivity` 全部改为复用单例工作线程池，杜绝每次插线/切换浮窗/点快捷菜单残留空闲线程。
+- **增强自定义壁纸文件管理器兼容**：除系统相册 MediaStore ID 外，同步兼容文件管理器 `document/primary:...` 路径直读；顶部 5 背景按钮栏支持窄屏平滑横滑防溢出。
+- **Rust 全工作区 `cargo clippy --all-targets` 零告警**。
+
+---
+
 ## v1.43.3 · 彻底解决 Android 17 / OriginOS 相册 `ENOENT` 读取失败 + 顶栏新增「自定义」背景快捷按钮
 
 - **修复 OriginOS Android 17 选图报 `open failed: ENOENT`**：系统相册选择器返回的虚拟 `content://media/picker/...` 句柄在 FUSE 层报错时，自动通过 Root 查询真实 MediaStore 路径安全复制到应用私有缓存并完成 EXIF 方向校正与高清压缩，100% 读取成功。
