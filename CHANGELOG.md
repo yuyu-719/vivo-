@@ -13,6 +13,15 @@
 
 ---
 
+## v1.46.1 · 紧急修复 vivo X200s 等天玑机型开启旁路直供死机重启
+
+- **根除旁路死机重启元凶（`vfcs_class/debug_force_bypass`）**：
+  - 经 `vivo X200s (V2458A / MT6991)` 反馈日志与内核符号定位，旧版将 `/sys/class/vfcs_class/debug_force_bypass` 作为首选旁路节点；该节点实为 `vfcs_core` 电荷泵 1:1 直通工程调试口，在非 VFCP 或 9V 充电状态下写入 `1` 会直接触发内核恐慌 / PMIC 复位导致死机重启。
+  - **彻底移除 `debug_force_bypass` 写入逻辑**（含主动旁路、电量稳压、夜间定时、前台游戏旁路、满电维护与旧版残留 `byp.orig` 清理），全系切换为 OriginOS 官方安全直驱节点 `cms_class/game_bypass_charge_flag`（次选 `charge_bypass` / `straight_charge_enable` / `cms_class/disable_charge`）。
+- **精确区分本模块主动旁路与系统游戏魔盒旁路**：避免本模块写入 `game_bypass_charge_flag=1` 后误判为外部游戏旁路而无法正常退出，雷达与状态徽标显示同步修正。
+
+---
+
 ## v1.46.0 · Android 16/17 官方实况胶囊 / 原子岛接入（Live Updates + ProgressStyle）
 
 - **接入 Android 16/17 官方实况通知通道（`POST_PROMOTED_NOTIFICATIONS`）**：
