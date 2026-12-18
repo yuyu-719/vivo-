@@ -1,7 +1,7 @@
 {
-  "version": "v1.43.5",
-  "versionCode": 14305,
-  "zipUrl": "https://github.com/yuyu-719/vivo-/releases/download/v1.43.5/ChargeBoost-v1.43.5-user-rust-arm64.zip",
-  "apkUrl": "https://github.com/yuyu-719/vivo-/releases/download/v1.43.5/ChargeBoost-v1.43.5.apk",
+  "version": "v1.44.0",
+  "versionCode": 14400,
+  "zipUrl": "https://github.com/yuyu-719/vivo-/releases/download/v1.44.0/ChargeBoost-v1.44.0-user-rust-arm64.zip",
+  "apkUrl": "https://github.com/yuyu-719/vivo-/releases/download/v1.44.0/ChargeBoost-v1.44.0.apk",
   "changelog": "https://raw.githubusercontent.com/yuyu-719/vivo-/main/CHANGELOG.md"
 }
