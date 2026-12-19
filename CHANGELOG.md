@@ -6,10 +6,61 @@
 > 中途出现的多个分支（v1.4.8 / v1.5.9 / v1.6.0 等）是同一作者在不同设备/模型上并行推进的迭代，
 > 最终统一合并到当前主线，版本号连续，不是两套东西。
 
-> **最新：v1.28.7（源码修复版）** —— 在 v1.28.7 发布包基础上做了一轮 P0/P1 源码级加固：
-> 修正在线判定与功率单位、补充 PID 身份校验、修复脉冲/满电维护失败路径、统一释放流程，
-> 并重建 arm64 静态核心。`selftest.sh` 88 项全绿，`cargo clippy` 零告警。
-> 详见下方「v1.28.7 · 修复「重新协商」偶发卡死」及「源码级加固」。
+> **最新：v1.46.7** —— 移除 KHS 内核插件、板温门限回归原厂墙、安装/卸载收尾；
+> 详见下方 v1.46.7 / v1.46.6 条目。
+
+---
+
+## v1.46.7 · 移除 KHS 内核插件 + 板温门限回归原厂墙 + 安装/卸载收尾
+
+- **彻底移除 KHS 内核插件（`vfcs_thr.ko`）**：旧版 `post-fs-data.sh` 会在 `khs_enable=1` 且内核指纹匹配时，用 tmpfs + bind mount 把 `vfcs_thr.ko` 挂进 `/vendor_dlkm/lib/modules` 并调 `write_khs` 热改内核温控门限。现全部删除，同时移除 WebUI「开机 KHS 内核门限插件」开关和「板温硬门限同步」档位（自动 / 75 / 78 / 80 / 85℃），模块不再触碰任何内核模块或挂载。
+- **板温门限强制不超原厂**：`effective_board_thr_dc()` 改为取「DT 探测值（默认 75℃）」与用户设定值的较小者，超原厂墙自动钳到 75℃，避免把门限拉到 85℃ 撞穿内核硬保护；selftest 改为断言「board_thr 超原厂墙自动钳制 750」。
+- **安装/卸载补全 `boot.lock` 清理**：`customize.sh` 热生效流程与 `uninstall.sh` 停守护时补上 `boot.lock/pid` 并删除 `boot.lock` 目录；卸载 PEM 清理改为只写 `thml_key_type`、不强制 chmod，进程用 `kill` 而非 `kill -9`。
+- **新增 3 项回归**：Neo12 `chgv=3` 底噪滤除并回退 vbus 识 9V 档、SOC<5% 深度亏电预充雷达识别、半导体制冷背夹（板温 7.8℃ < 电芯 10.5℃）豁免 12℃ 低温限流。
+
+---
+
+## v1.46.6 · 壳温压制安全模式 + 免重启热生效 + 开机零阻塞
+
+- **壳温压制改「安全模式」**：仅冻结纯 vivo 虚拟壳温区（`tz_shell*` / `shell_*` / `vir_shell*` / `skin_*`），严格排除 MTK `vtskin*` / `lvts` 及所有真实硬件 NTC/芯片温区；不再 `chmod 444 /proc/pem/thml_key_type`、不再截断覆写 `/dev/thermal/thermal_data_summary.conf`、不再 stop/start `thermal_core` / `thermald`，避免天玑 MT6991 与临时 Root 越狱模式触发内核温控看门狗重启。旧版遗留的 `therm.svcs` 会在升级后自动拉起并清理。
+- **开机服务彻底解耦**：`service.sh` 不再前台 while 等待和 15 秒守护，改为调用原生静态二进制 `cbctl boot` 以 setsid + 关闭全部继承 FD 脱离拉起，本体 <10ms 返回，避免占住 `late_start` 管道阻塞后续模块。
+- **`post-fs-data.sh` 极速放行**：配置已就绪时直接退出，不再启动 cbctl 解密/封条校验。
+- **安装支持免重启即时热生效**：`BOOTMODE=true` 且 `sys.boot_completed=1` 时，停旧守护/看门狗、把 `modules_update` 暂存区同步到 live 目录、拉起新版看门狗，临时 Root / 软重启无需冷重启；`customize.sh` 去掉 `exit 0`，避免被管理器 source 执行时提前终止收尾流程。
+- **卸载补齐后台守护**：按 `boot.pid` / `svc.pid` 校验 cmdline 后结束进程并清标记。
+- 反馈邮箱追加官方 QQ 群 `1140695505`。
+
+---
+
+## v1.46.7 · 全面适配临时 Root / 越狱模式 + 零 KO 零分区加固 + 底层大重构
+
+- **彻底移除 KO / KHS 插件与高门限跳电陷阱**：
+  - 全仓清除 `vfcs_thr.ko` / `write_khs` / `kthr` / `khs_enable` 相关代码与界面项；`post-fs-data.sh` 精简为纯配置初始化（实测 `<22ms` 极速放行），**0 系统/厂商分区写入、0 挂载、0 KO**，完美兼容锁 BL 临时 Root（越狱模式）。
+  - 移除策略页中 KO 时代遗留的「板温硬门限同步（78℃/80℃/85℃）」按钮，后端自动将生效板温门限严格钳制在原厂 Devicetree 硬门限（`75.0℃`）以内，彻底根治无 KO 时残留高门限配置导致撞墙跳电的问题。
+- **修复天玑 MT6991（X200s 等）与临时 Root 动开关死机重启**：
+  - `壳温/PEM 限流压制` 重构为**纯安全模式**：不再 `stop/start thermal_core/thermald`，不再 `chmod 444 /proc/pem/thml_key_type`，不再覆写 `/dev/thermal/thermal_data_summary.conf`，仅冻结纯 vivo 虚拟壳温区（`tz_shell*` / `vir_shell*`），严禁碰联发科 `vtskin*`。
+  - 彻底禁用危险调试口 `vfcs_class/debug_chg_protocol_exit`，`重新协商` 统一走官方安全 `cms_class/disable_charge` 脉冲；`UEPP` 与卸载脚本改用温和 `SIGTERM` 重启 PEM。
+- **模块 ZIP 支持「免重启 / 软重启即时热生效」**：
+  - 修复 `customize.sh` 末尾 `exit 0` 提前中断安装器的问题；正常开机态刷入模块 ZIP 自动热同步运行文件到 `/data/adb/modules/chargeboost` 并以脱离进程秒拉看门狗，**临时 Root 刷完无需冷重启（软重启也不掉进程）**；同时保留 `modules_update` 不影响永久 Root 冷重启。
+  - 独立单 APK 的 `service.d` 钩子同步升级为原生 `cbctl boot`（`<30ms`），`RootShell` 补齐极简临时 Root 环境的标准 `PATH`。
+- **高通（iQOO Neo12 等）适配与底层性能优化**：
+  - 修复高通 `chgv=3` 底噪击穿 `stm32_debug/vbus` 回退的问题（有效电压门槛提至 `>=2500mV`），`proto_detect` / 热换头 / 换档瞬态 `gvjump` 全部统一走 `eff_v`；修复插线握手 `fast_ready` 判定并缩短慢握手等待；旁路节点优先挑选首个可写安全节点。
+  - **零子进程内核环缓冲读取**：用 Linux 原生 `klogctl` 系统调用替代每分钟 16 次 `fork/exec dmesg`，高功率满血期跳过雷达投票扫描，熄屏放宽快照频率；黑匣子升级为尾行签名追踪（环缓冲回绕不漏抓），并忽略 `fchg_disable=0` 清除投票与重握手后 20 秒窗口。
+  - **智能识别半导体制冷背夹**：板温比电芯低 `≥2.5℃` 或中途降温 `≥4℃` 时自动豁免 `5～12℃` 冬季低温防析锂限流（保留 `<5℃` 凝露极寒兜底）。
+  - 修复 `SOC < 5%` 亏电预充阶段误报「异常慢充预警」；修复过温熔断/停充期间通知栏与温度曲线冻住；`_boot` 二层守护新增原子 `boot.lock` 防双实例抢拉；`apply_once / release_all` 新增内核级 `flock` 跨进程互斥锁；旁路保活改为脏值跳过零重复写入。
+
+---
+
+## v1.46.5 · 紧急修复部分机型刷入重启卡开机（彻底解耦启动脚本）
+
+- **彻底解耦 `service.sh` 杜绝阻塞开机 / 阻塞后续模块**：旧版 `service.sh` 在前台直接执行 `while` 等待与 15 秒死循环守护且未关闭标准输入输出管道，在部分 Magisk / KernelSU / SukiSU / APatch 管理器上会占住 `late_start` 管道或卡住排在后面的模块直到超时（最长可达 5–10 分钟）。现已将守护逻辑彻底放入后台脱离子进程并关闭全部标准流（`</dev/null >/dev/null 2>&1 &`），`service.sh` 本体在 **10 毫秒内立即 `exit 0`**，同步加入 `svc.pid` 单实例防重复拉起。
+- **`post-fs-data.sh` 极速明文直出（<2ms，零二进制启动）**：用户版不再在同步卡开机的 `post-fs-data` 阶段拉起 `cbctl` 解密与封条校验；未开启 KHS 插件时 1ms 直接放行，开启 KHS 时也增加 `timeout 8` 防卡死。
+- **Devicetree 节点探测去重提速**：`/sys/firmware/devicetree/base` 存在时不再重复遍历 `/proc/device-tree` 软链，缩短首次启动探测耗时。
+
+---
+
+## v1.46.4 · 精简独立 App 设置页（移除 OriginOS 隐藏实况授权入口）
+
+- **移除无开关的「去授权」入口**：由于 OriginOS 7 系统隐藏了第三方实况通知开关，移除设置页中会引导至空设置页的「接入系统实况胶囊 / 原子岛 + 去授权」选项，保留纯粹轻量的「插线灵动胶囊握手弹窗」+「极客悬浮 HUD」+「通知栏/锁屏 Android 16+ 双段进度条实况卡片」。
 
 ---
 
