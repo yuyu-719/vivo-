@@ -6,8 +6,25 @@
 > 中途出现的多个分支（v1.4.8 / v1.5.9 / v1.6.0 等）是同一作者在不同设备/模型上并行推进的迭代，
 > 最终统一合并到当前主线，版本号连续，不是两套东西。
 
-> **最新：v1.48.2** —— 原子岛亮屏检测对齐参考模块、壳温压制彻底停止触碰 /proc/PEM、热更与安装页收尾；
-> 详见下方 v1.48.2 条目。
+> **最新：v1.48.4** —— 悬浮窗改前台服务防后台划掉消失；原子岛推送诊断与亮屏兜底；
+> 详见下方 v1.48.4 条目。
+
+## v1.48.4 · 悬浮窗常驻 + 原子岛诊断
+
+- **悬浮窗后台划掉不再消失**：`FloatingHudService` 改为前台服务（low-importance 静音常驻通知），Manifest 增加 `stopWithTask=false`、`foregroundServiceType=specialUse` 及对应权限/属性；任务从最近任务划掉后服务继续运行，START_STICKY 支持进程被回收后重建。
+- **原子岛诊断**：报告新增 `dex=yes/no`、`screen=on/off/unknown`；缺少 `island_notify.dex`、亮屏检测不可用、`POST_PROMOTED_NOTIFICATIONS` 授权失败、`app_process` 启动失败都会写限频日志，便于判断为什么没上岛。
+- **亮屏兜底增强**：`dumpsys` 优先走绝对路径，兼容 `mWakefulness=Awake`、`Display Power: state=ON`、`mInteractive=true` 输出。
+
+---
+
+## v1.48.3 · 日志与反馈诊断增强
+
+- **反馈报告**：新增管理器/内核版本；新增安全开关（`therm_unlock`、`board_thr`、`pi_ctrl`、`watchdog`、`screen_smart`、`thermal_prof`、`island_notify`）、热压制 active/温区原值记录/旧标记状态、原子岛状态；日志尾部从 60 行提升到 120 行。
+- **日志导出**：`exportlog` 的摘要同样带安全/热压制/原子岛诊断；WebUI 运行日志从最近 100 行扩到 200 行。
+- **诊断包**：`export_diagpack` 增加 `SAFETY_DIAG` 段，最近日志从 40 行提升到 120 行。
+- **崩溃现场保留**：壳温压制启用/开始还原/逐温区还原/完成等关键日志改为 `log_sync` 立即落盘，减少临时 Root 下死机重启后关键日志丢失的概率。
+
+---
 
 ## v1.48.2 · 原子岛亮屏检测 + 壳温压制临时 Root 收尾
 
