@@ -31,6 +31,13 @@
 
 ---
 
+## v1.47.0 · 正式版 / CI 内测双通道 + 一键云更核心（免重启 3 秒热更）
+
+- **新增「正式版 / CI 内测」双更新通道**：设置页 →「在线更新 (OTA)」支持一键切换正式版（`update.json`）与 CI 内测版（`update-ci.json`），尝鲜修 Bug 与稳定使用两不误。
+- **新增「一键云更核心（`cbctl ota core`）」**：每次发布同步生成约 1MB 的闭源核心包 `ChargeBoost-v<ver>-core.tar.gz`（含 `cbctl` + `scripts/*.enc` + `webroot` + `module.prop`），内置纯 Rust + Java 双重 SHA-256 校验，模块版与独立单 APK 均可一键下载、原子热替换并自动重启看门狗、刷新页面——**免重刷模块、免重装 APK、临时 Root 不掉权**。
+
+---
+
 ## v1.46.7 · 全面适配临时 Root / 越狱模式 + 零 KO 零分区加固 + 底层大重构
 
 - **彻底移除 KO / KHS 插件与高门限跳电陷阱**：
