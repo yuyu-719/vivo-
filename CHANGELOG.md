@@ -6,8 +6,41 @@
 > 中途出现的多个分支（v1.4.8 / v1.5.9 / v1.6.0 等）是同一作者在不同设备/模型上并行推进的迭代，
 > 最终统一合并到当前主线，版本号连续，不是两套东西。
 
-> **最新：v1.46.7** —— 移除 KHS 内核插件、板温门限回归原厂墙、安装/卸载收尾；
-> 详见下方 v1.46.7 / v1.46.6 条目。
+> **最新：v1.48.1** —— 修复 v1.48.0 底层安全审计问题，并补齐热更核心与独立 APK 构建；
+> 详见下方 v1.48.1 条目。
+
+## v1.48.1 · 底层安全修复 + 热更/APK 收尾
+
+- **彻底移除危险协议调试口写入**：`debug_chg_protocol_exit` 不再被探测、缓存、清零或卸载触碰；旧断充脉冲残留不会再让普通 `set`/恢复/重握手路径写这个内部调试节点，统一只操作官方 `disable_charge`。
+- **互斥锁竞争失败不再无锁继续**：`ApplyLock` 等待超时后返回未获取状态，`apply_once` / `release_all` 立即中止本轮写 sysfs，避免与后台看门狗并发写节点；失败时命令会明确报错并保留现有状态等待重试。
+- **壳温压制恢复真实原值**：开启前记录各 `thermal_zone*/emul_temp` 的原值，关闭/拔线/超温/满电/SOC<5% 预充/关闭看门狗等所有返回路径统一还原，不再固定写 0；旧版 `therm.zones` 无原值的记录仍兼容。
+- **节点语义收紧**：旁路只认真实旁路控制节点，不再回退写 `disable_charge`/`input_suspend`；`htccc_off` 只操作 `htccc_enable`；运行期 FCC 不再误用 `constant_charge_current_max` 额度节点；控制节点优先选择可写项；板温回退移除 PA/电池热敏等易误判温区。
+- **温度遥测保护**：`battery/temp` 与 IC/板温使用同一有效性过滤；温度节点全部不可读时，温度保护开启的情况下跳过注入并交回系统。
+- **UEPP 覆盖层备份**：投放前备份同名原有 XML，关闭/卸载时还原；若用户在模块开启期间自行修改过覆盖层则不覆盖用户内容。
+- **热更核心包补全**：`ChargeBoost-v<ver>-core.tar.gz` 现在携带并更新 `island_notify.dex`；解包前校验白名单条目/拒绝路径穿越与符号链接，逐文件原子替换；APK 单机模式云更后会同步刷新 App 本地 WebUI。
+- **独立 APK 修复**：APK 每次构建强制重新生成用户版运行时并打入 `island_notify.dex`；模块启用检测统一检查 `disable/remove`；前端命令超时与原生执行超时对齐；`xtask version` 同步更新 `AndroidManifest.xml` 版本号。
+- **看门狗生命周期**：`wd_start`/`run_loop` 尊重模块 `disable/remove` 标记；锁目录先写 PID 再原子 rename，避免并发启动双看门狗；修复锁目录含 PID 时 `wd_stop` 无法清理的问题。
+- **测试**：Rust workspace 78 项、假节点自检 176 项通过（含新增的危险节点、原值还原、节点语义回归）。
+
+---
+
+## v1.48.0 · 移植原子岛实时充电胶囊
+
+- 新增 `island_notify` 开关（默认开）与 `island_notify.dex`（移植自 vivo/iQOO 天玑充电温控 v4.5.8）：
+  充电时通过 `app_process64` 向 OriginOS 原子岛/超级通知推送实时胶囊（`⚡52W` 胶囊 + 功率/电流/板温 + 协议/电芯温度/电量），旁路直驱时显示蓝色「⚡旁路」胶囊。
+- 行为对齐参考实现：首次推送自动授予 `POST_PROMOTED_NOTIFICATIONS`；亮屏刷新、息屏暂停；功率变化 ≥2W / 板温 ≥1℃ / 电量变化或满 15 秒才刷新；拔线、关闭开关、关闭模块、停止看门狗、卸载时自动撤销。
+- 安装/热同步会携带 `island_notify.dex` 并设为 444；旧配置自动补 `island_notify=1`。
+
+---
+
+## v1.47.1 · 刷入即重启 / 动开关死机重启修复
+
+- **刷入热生效不再误杀进程**：`customize.sh` 停旧守护前校验 `/proc/<pid>/cmdline` 必须属于 `cbctl _boot` / `service.sh`，避免跨重启 PID 复用杀到系统进程导致刷入即重启；`MODPATH` 尾斜杠归一化，避免热同步自毁。
+- **默认不再自动切场景**：默认配置新增 `scene=daily`、`scene_auto=0`（含旧配置迁移），核心 `Config::defaults` 的 `scene_auto` 改为 0；修复夜间自动切到 night 档把 `fcc` 压到 4000 并覆盖用户参数。
+- **关闭亮屏解锁正确还原**：`restore_scene_dis` 不再因接管前原值为 1 而跳过写回，改为按接管前原值还原（原厂 1）；升级后首次 apply 会把旧版遗留的 `scene_disable=0` 兜底恢复为 1。
+- **壳温压制不再写 `/proc/pem/thml_key_type=0`**：移除 PEM 写 0 与 chmod 644，仅兼容还原旧版 `therm.pem` 记录的原值；移除 `cfg.fcc >= 1000` 生效门槛；新手「亮屏满血」不再自动开启 `therm_unlock`。
+- **UEPP 不再杀 `com.vivo.pem`**：开关仅投放/回收覆盖层，重启 PEM 或手机后生效；卸载脚本同步移除 kill 与 `/proc` chmod。
+- **其它**：官方 `game_bypass_charge_flag` 优先于 `charge_bypass`；卸载兜底归零三个旁路节点并收紧进程匹配；模块「执行」按钮 `fcc` 取顶部实时值而非 `cfg.fcc`。
 
 ---
 
