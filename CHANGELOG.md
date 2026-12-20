@@ -6,8 +6,17 @@
 > 中途出现的多个分支（v1.4.8 / v1.5.9 / v1.6.0 等）是同一作者在不同设备/模型上并行推进的迭代，
 > 最终统一合并到当前主线，版本号连续，不是两套东西。
 
-> **最新：v1.48.10** —— HUD 卡片加“预览/隐藏”，App 胶囊说明补充原子岛开关位置；
-> 详见下方 v1.48.10 条目。
+> **最新：v1.48.11** —— HUD 防 vivo 最近任务强停 + V2454DA（X200 Ultra）板温/机型适配；
+> 详见下方 v1.48.11 条目。
+
+## v1.48.11 · HUD 防最近任务强停 + V2454DA 适配
+- 定位到 HUD 消失时系统退出信息为 `reason=USER REQUESTED / subreason=FORCE STOP / single-cleaner`：vivo 最近任务划掉会直接强制停止整个 App，前台服务也挡不住。
+- 主界面改为 `excludeFromRecents=true`，并在启动时调用 `setExcludeFromRecents(true)`；HUD 不再出现在最近任务里，从根上避免被一键清理划掉。
+- 需要返回 App 时点 HUD 前台通知或桌面图标；关闭 HUD 用双击悬浮窗/卡片开关。
+- HUD 卡片文案补充说明。
+- **V2454DA（X200 Ultra）适配**：安装页机型映射加入 `V2454DA*`；板温探测避开 `stm32_debug/bat_temp` 在 V2454DA 上停在 15.5℃的假值，改为在 `stm32/bat_temp`、`cms/primary_board_temp`、`cms/parallel_board_temp` 等候选里选与电池/壳温合理的节点（V2454DA 会落到真实约 32℃的 `parallel_board_temp`）。Rust 测试增至 81 项。
+
+---
 
 ## v1.48.10 · HUD 预览入口 + 文案消歧
 - HUD 卡片新增「预览/隐藏」按钮，直接切换 `FloatingHudService`，方便验证划掉后台是否保活；卡片文案注明 App 胶囊不是系统原子岛，并提示原子岛开关在「策略」页。
