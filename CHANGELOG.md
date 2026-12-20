@@ -6,8 +6,20 @@
 > 中途出现的多个分支（v1.4.8 / v1.5.9 / v1.6.0 等）是同一作者在不同设备/模型上并行推进的迭代，
 > 最终统一合并到当前主线，版本号连续，不是两套东西。
 
-> **最新：v1.48.13** —— 扩充 vivo/iQOO 机型表，未收录机型读取真实营销名并按节点探测；
-> 详见下方 v1.48.13 条目。
+> **最新：v1.49.0** —— 模块重构（Rust/Java/WebUI 源文件化）+ 奶蛙 UI 2.0 + 体积优化；
+> 详见下方 v1.49.0 条目。
+
+## v1.49.0 · 模块重构 + 奶蛙 UI 2.0 + 体积优化
+- **Rust 核心重构（行为等价）**：`cbctl` 拆为 `extras/`（应用/通知/诊断/分享/体检/媒体/OTA/热更）、`control/`（策略/pulse/旁路/重握手/apply/scene）、`watchdog/`（锁/热管理/分段 tick/开机）；`run_loop` 拆成采样→策略/Apply→通知/会话→降额/恢复→睡眠阶段，执行顺序与错误路径保持原样；`main.rs` 命令分发不动。Rust 测试 7 + 82 项通过，clippy 0 告警。
+- **Java App 重构**：`MainActivity` 的 `NativeBridge` 抽为独立 `WebAppBridge`，`RootShell.grantOverlay` 收拢 5 处 `appops` 覆盖层授权；包名、Manifest 组件、JS bridge 方法名、Intent action/extra 与文件路径均未改。
+- **WebUI 源文件化**：源文件迁入 `webui/`（CSS token/组件/主题/页面 + 按功能拆分的 JS）；`tools/build_webui.py` 按固定顺序拼回单个自包含 `module/webroot/index.html`；`tools/check_webui.py` 检查 ID 引用、SVG 图标、桥接钩子与内联 JS 语法；仍不加载外部资源。用户版继续走 terser。
+- **奶蛙 UI 2.0**：顶栏改为「状态徽标 + 44dp 图标操作」，桌面大屏/日夜图标化；底栏换 SVG 图标并保留五页签；卡片标题、长说明、主卡四项指标、字号/间距/对比度统一；新增 design token 与刷新层；小屏避免标题竖排与数值折行；弹窗/按钮圆角与触控区统一；支持 `prefers-reduced-motion` 与 `:focus-visible`。
+- **原生表面统一**：小组件、悬浮 HUD、启动页、错误页与 App 壳统一金/墨/米白配色；错误页支持深色主题；新增 `colors.xml` 资源。
+- **修复**：OTA 结果页 `syncOtaChanUi` 作用域错误；曲线页「电池健康」极值渲染的 `a is not defined`；支持作者卡片不再请求不存在的 `support_alipay_qr.png`；`module/webroot/index.html` 改为由 `webui/` 源文件生成，不再手工维护。
+- **体积**：赞赏码 170,996 → 5,997 B（2 色索引 PNG 逐像素等价）；背景图 221,378 → 102,254 B（WebP 缩小）；未压缩 HTML 306,316 → 298,092 B，用户压缩版 212,564 → 210,314 B；aarch64 `cbctl` 使用 lld ICF，848,808 → 841,752 B；作者版/用户版模块 zip、APK、核心热更包、完整源码包全部通过 `tools/size_report.py` 预算。源码归档不再重复打包生成的 `module/webroot/index.html`（保留 `webui/` 源文件与生成工具）。
+- **测试**：Rust workspace 7 + 82 项、`bash build.sh test`（PASS=178 FAIL=0）、WebUI 静态检查、APK v3 签名验证通过。
+
+---
 
 ## v1.48.13 · vivo/iQOO 机型表扩充
 - 安装页机型表补充：X300 Pro 卫星版（V2502DA）、X200 Ultra（V2454A/V2454DA）、iQOO Z9 Turbo+（V2417A）、Z10 Turbo（V2452A）、Z10 Turbo+（V2507A）、iQOO 11（V2243A）、11S（V2304A）、11 Pro（V2254A）、X90（V2241A）、X90 Pro+（V2227A）、vivo S18（V2323A）、S19（V2364A）。
