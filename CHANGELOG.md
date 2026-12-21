@@ -6,8 +6,59 @@
 > 中途出现的多个分支（v1.4.8 / v1.5.9 / v1.6.0 等）是同一作者在不同设备/模型上并行推进的迭代，
 > 最终统一合并到当前主线，版本号连续，不是两套东西。
 
-> **最新：v1.50.1** —— iQOO 13（V2408A）按日志适配：iin 无效节点不再重试、热换头误判修复；
-> 详见下方 v1.50.1 条目。
+> **最新：v2.0.0** —— 落实 `docs/IMPROVEMENTS.md` 全部 12 项：规则解释与单条暂停、配置快照/撤销、分享码 v2、充电报告 2.0、设备适配向导、安全语言、中英双语与大字号、无障碍、OTA A/B 签名清单与自动回滚、浏览器冒烟 CI、机型 fixture/契约测试、更新页回滚与脱敏 UI 反馈；
+> 详见下方 v2.0.0 条目。
+
+## v2.0.0 · 自动规则/配置安全/报告/OTA A/B/双语与无障碍
+
+这是 v1.50 之后的完整功能版本，`docs/IMPROVEMENTS.md` 的 P1–P3 12 项全部落地。未改充电策略与安全阈值，仅修正可证实的误归因并增加解释层。
+
+### 自动规则与安全语言（P1 #1、P2 #7）
+- `status` 新增 `rules` 固定优先级列表（19 条：enabled/boot/watchdog/soc_stop/gbyp/guard/full/bypass 及旁路源/softstart/precharge/temp/scene_auto/charger_pref），每项给出 `active / paused / overridden_by / src / since`；WebUI 自动化页可打开规则与安全说明，按优先级展示当前生效、被覆盖、等待与暂停状态。
+- 仅 `sched / app / screen / scene_auto / charger_pref` 支持当前会话暂停（`rules pause|resume`）；拔线/关闭/恢复/撤销/启动会清除；暂停不写 config、不建快照、安全闸门永不可暂停。
+- 修复 `soc_hold` 同时写 `guard.flag` 导致 SOC 上限被限流雷达误报为温度护栏；新增 `guard_reason`、`guard_since`、`guard_need`、`lim_id`、`phase`、`lim_since`、`soc_hold`、`pi_act`、`pi_cruise`；旧 `guard/lim_who/lim_tip` 保留兼容。
+- 安全说明覆盖温度护栏（电池/IC/主板/传感器缺失）、温度阶梯、板温 PI/平滑、输入软护栏、低温保护、满电维护、SOC 上限、旁路、预充、CV 与自动场景；阈值取自运行时配置，只解释当前阶段和恢复条件，不伪造恢复时间。
+
+### 配置快照、撤销与分享码 v2（P1 #2、#3）
+- 统一配置提交路径：set/preset/scene/on/off/restore/导入以及看门狗自动切场景/充电头偏好都先存快照再写配置；3 秒内合并为一波，保留最近 5 个；`snapshot`/`snapshot restore`/`undo`；恢复禁用目标前先释放节点，失败不写配置；未知配置键保留。
+- 分享码升级为 `CB2:`（schema v2，字段白名单+单位），严格拒绝未知键/不合法版本；越界钳制、非法时间忽略并给出差异；新增 `share export|inspect|import`，预览按应用/钳制/适配/忽略/未知分组。旧 `CB1:` 仍可导入，旧 `cfgexport/cfgimport` 保留兼容。
+- WebUI 参数页提供快照卡、撤销条、快照列表与导入预览；所有恢复/导入后可再撤销。
+
+### OTA A/B、签名清单与自动回滚（P1 #4）
+- 上一份核心完整备份到 `data/core/prev`；热更前校验 tar/文件集/版本/`versionCode`/`module.prop` 与 **Ed25519 签名清单**（`bin/libexec/core-manifest` + `.sig`）；`ota core|core-local` 支持期望版本/code、拒绝降级与同版本（显式参数除外），保留旧 `OK <version>` 输出。
+- 新核心启动后写 `boot.ok`；由上一版二进制执行独立守卫，启动失败/看门狗缺失/超时自动回滚并且只回滚一次；模块/standalone 使用 `/data/adb/service.d` 钩子；外部全量替换会使 pending 失效，防止误回滚。`ota status` 展示 A/B 槽位、状态与上次回滚；`ota rollback` 手动回滚。
+- 发布脚本在签名私钥存在时生成签名核心包，并写入 `update.json` 的 `coreManifestSha256`/`minUpdaterCode`；CI 不签名发布。首次从旧版升级到首个 A/B 版本无自动回滚保护（已知迁移限制）。
+- App 新增 `installOtaCoreEx`/`rollbackOtaCore`，回滚后重同步 webroot 并刷新；standalone stamp 跟踪 runtime 版本与清单，避免回滚后仍用旧界面缓存。`seal` 放行守卫与 OTA 回滚所需命令。
+
+### 充电报告 2.0 与设备适配向导（P2 #5、#6）
+- 会话新增 `data/reports/s_<end_ts>.json` sidecar（旧 `sessions.log` 不改）：机型/平台、策略、充电头标签/协议/协商档、线材指纹与置信度、能量、时间加权效率、峰值/3 点抗尖峰/300 秒持续、SOC 早后段、温度、限流事件、热换头分段；复用现有 tick 采样，不提高频率，活跃草稿每 30 秒落盘。
+- `charge-report` 按机型×充电头×线材分组，给出发现码（头好线差、后段掉流及归因、原装头被系统限档、证据不足等）与证据数值；旧会话缺 sidecar 归“旧记录/未知”，不猜测。`charger kind <fp> <orig|third|none>` 由用户标注，未标注为 unknown，绝不自动宣称原装。
+- `adapt` 只读返回 compat/原因码、DT/泵/节点可写性、充电头能力（不可读时明确要求不可读）与结构化建议/后续步骤；WebUI 设置页、方案页 DT 与首次推荐均可打开向导；建议只在确认后走正常 `set` 与快照，不执行 shell。
+
+### 反馈闭环与隐私（P3 #12）
+- 更新页展示当前/上一槽位、回滚入口、最近回滚结果与更新日志；回滚/升级进度可访问。 
+- UI 记录最近 60 条稳定动作 ID/结果/耗时级别（输入值、包名、URL、剪贴板、账号、设备 ID、完整 UA 均不采集），预览中显示脱敏环境（屏幕/视口/DPR/方向/WebView 版本/语言/字号/主题/Tab/App 与核心版本）；可关闭附带记录并清除服务器端旧现场。`uitrace <base64>` 再次白名单校验并写入 `data/ui-trace.txt`，`feedback`/`report`/`diagpack` 附带“UI 现场”节。
+
+### WebUI：英语、大字号与无障碍（P2 #8、#9）
+- i18n：1569+ 可见文案（源文 key 方案，zh-CN/en 双词典内联单文件），`T()`/`@@one` 复数、占位符；默认中文、设置页可切 English（`cb.lang`，reload 生效）；设置 `<html lang>`、动态/画布/弹层/toast/aria 全走词典；后端原始日志/核心自由文本明确标注为中文原文。 
+- 大字号：设置 1.0/1.2/1.4，`cb.textScale` 持久化；CSS 字号/控件/画布 rem 化，画布文字与布局随动，2.0 压力不崩；移除 viewport `maximum-scale=1` 允许用户缩放。
+- 无障碍：所有开关/滑块/分段/可点击面补 role/aria/键盘可达；弹层统一焦点圈定、背景 inert、Escape/返回键关闭并归还焦点；toast/进度/加载有 live 状态；图表有可读摘要与 canvas 替代文本；修复浅色 token 对比度与按钮可访问名；axe 白名单清空并扩展到主要弹层；Android 原生 HUD/小组件最低透明度 70%、颜色与内容描述、大字号 Robolectric 测试（fontScale 1.0/1.5/2.0、180/250dp）。
+- **体积重新定基**：由于 12 项功能与双语词典显著增加产物，v2.0.0 起预算上调为：`cbctl_arm64` 1,250,000 B、`html_raw` 850,000 B、`html_user` 630,000 B、`apk` 1,120,000 B、`core_tar` 1,100,000 B、`source_zip` 1,100,000 B、作者/用户模块 zip 1,100,000 / 1,120,000 B；赞赏码/背景图不变。模块 zip 仍不打包完整 CHANGELOG，源码 zip 保留 CHANGELOG。
+
+### 工程与验证（P3 #10、#11）
+- CI：新增 `check`（fmt/clippy/cargo test/selftest + 真实 status schema 契约）、`ui`（Playwright 1.66.1 + axe + 截图基线）、`android`（严格原生 UI 检查 + APK 编译检查）、`size`（完整构建/体积门禁）与夜间 Robolectric；terser 固定版本，缺 terser 直接失败；tag 只产 artifacts，不自动发不完整 Release。
+- `tests/ui`：模拟 bridge，覆盖方案/全部设置/错误回滚/规则/快照/分享/报告/适配/OTA/反馈/返回键/焦点/英语/字号/布局；截图基线（360/412/横屏 × 浅/深色 + 英文/大字号/关键弹层）只在显式更新命令生成。
+- `tests/schema` + `tests/fixtures/devices`：X300 Pro（合成 v2 基线）、iQOO 13（真实采集脱敏 + 合成 v2 补齐）、legacy v1.28.9、partial/unsupported、X200 Pro/s、X200 Ultra、Neo12 假节点 manifest；`status_contract.py` 校验 fixture、字段扫描与 selftest 导出的真实 v2 status；脱敏脚本保证节点只在 `/sys/`、无本机路径/长 ID。
+- 结果（v2.0.0）：Rust `cargo test --workspace` 7 + 131 通过；selftest PASS=296；WebUI 78 项 Playwright 通过（含 16 张截图基线、axe 零违规、英语与 1.4× 字号）；`tools/android_ui_check.py --webui-strict` PASS；Android Robolectric 11 项通过；体积 10/10 通过重新定基预算（见 ACCEPTANCE）。
+
+### 已知边界
+- 英文覆盖 WebUI 界面；Rust 日志/诊断/核心输出保持中文并标注。 
+- X200 Pro/s、X200 Ultra、Neo12 等 fixture 为按已知节点构造的 synthetic 假节点；iQOO 13 来自用户日志/诊断，当前控制机 X300 Pro 无法替代全部真机验证。 
+- A/B 自动回滚自本版起才具备；首次从旧版升级无守卫。队列/守卫时序、真实 APK 更新与 service.d 启动顺序需真机继续验证。 
+- 规则解释是只读解释，仍以 apply 的真实分支优先级为准；安全阈值未变。 
+- 源码 zip 默认保留 CHANGELOG；模块 zip 不含完整 CHANGELOG（发布页/仓库可查）。
+
+
 
 ## v1.50.1 · iQOO 13（V2408A / sun）按日志适配
 来自 iQOO 13（V2408A，骁龙，Android 17，DT 11500mA / 双泵）的日志与诊断包。
