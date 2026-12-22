@@ -6,8 +6,107 @@
 > 中途出现的多个分支（v1.4.8 / v1.5.9 / v1.6.0 等）是同一作者在不同设备/模型上并行推进的迭代，
 > 最终统一合并到当前主线，版本号连续，不是两套东西。
 
-> **最新：v2.0.0** —— 落实 `docs/IMPROVEMENTS.md` 全部 12 项：规则解释与单条暂停、配置快照/撤销、分享码 v2、充电报告 2.0、设备适配向导、安全语言、中英双语与大字号、无障碍、OTA A/B 签名清单与自动回滚、浏览器冒烟 CI、机型 fixture/契约测试、更新页回滚与脱敏 UI 反馈；
-> 详见下方 v2.0.0 条目。
+> **最新：v2.6.0（已发布 GitHub）** —— 识别/直驱状态加固、全智能反馈与平滑、主界面三功率、性能优化，以及可选液态玻璃主题；
+> 详见下方 v2.6.0 条目。
+
+## v2.6.0 · 优化与液态玻璃主题
+
+- 直驱/识别：前台空结果保留最后有效值 + 窗口焦点兜底 + 2s 超时；support 进程级缓存、确认状态 3s 缓存、稳态快速路径；外部关闭直驱重试一次后失败关闭、清租约，不再假旁路。
+- 全智能：BMS 回读退让、高 SOC 实测功率校核、升功率每轮 +1000mA 平滑；仅 all-smart 普通充电，不改 full/手动/直驱期间。
+- 主界面：新增“输入功率 / 电池充电功率 / 电池 V/A”三列；HUD 两行显示。
+- 性能：减少 root `getprop`/`settings get`；HUD 未充电 6s、充电 1.8s 轮询；空结果不重查；保留 `dumpsys` 超时。
+- 液态玻璃：可选开关 + 透明/色调滑杆；`liquid.css` 卡片/导航/分段/弹层/按钮材质；旧“液态玻璃强度”改名“玻璃强度”；HUD 深色玻璃胶囊同步偏好；性能省电回退实色。
+- 不做第 1 项（直驱期间模块级电池充电上限）；不做体积压缩；GitHub 发布 APK、用户模块与签名核心包，源码不上传。
+
+## v2.5.4 · HUD 输入/充电/电池功率与日志核查（本地候选）
+
+- Android 悬浮 HUD 充电时两行显示：输入功率（pw）、电池充电功率（bwp）、电池 V/A、SOC、温度、旁路标签；心跳日志增加 `充电{}W`。
+- 日志核查：v2.5.3 在 03:32:38 打开系统直驱并保持，03:32:59 仍为输入 29W / 电池 5.79A（约 25W），说明原生直驱仅优先系统、并非停止电池充电；29.9W 是输入，不是电池充电功率。后续如要降低电池充电，需在直驱之上加模块级充电功率上限。
+- 测试：cargo 10+210；selftest 412；Playwright 135；Android 29；APK 构建；不传 GitHub。
+
+## v2.5.3 · 保持系统直驱（本地候选）
+
+- 游戏加载时前台识别短暂丢失，不再立即退出 App 来源的系统直驱；`byp.hold` 仍在 90 秒内且系统直驱确认则保持，记录 `appbyp_hold`。真实退游/系统直驱关闭才恢复。
+- 系统在旁路期间若关闭已打开的原生直驱，模块重新写入 `settings_battery_charge_director=1` 并等待设置+flag 确认，不再维持“旁路”假状态。
+- 日志核查：v2.5.2 现场 03:09:23 开启 → 03:09:49 因识别丢失退出 → 03:09:51 电池 5.17A/30W → 03:10:24 重开。29.9W 为输入总功率；电池电流才是判断旁路的关键。
+- Rust 10+210；selftest PASS=412；Playwright 135/135（UI 未改）；状态契约通过；真机自动续测待插电游戏前台确认。
+
+## v2.5.2 · 模块自动开启系统直驱供电（本地候选）
+
+> 本地构建/验证，**不上传 GitHub**；GitHub 仍为 v2.0.0。
+
+- **用官方直驱设置而非裸节点**：系统直驱通过 `settings_battery_charge_director` 控制（参考 [QO 智能直驱](https://github.com/iQSOO/qo-direct-charge)）；全智能/`game`/`daily` 恢复 `app_game_mode=2` 游戏触发，模块检测到游戏时自动写入该设置为 1，等待设置和 `persist.vivo.game_bypass_charge_flag` 同步后让路。支持机型手动旁路同样优先 native；无 support 机型回退旧节点。
+- **修复 35W 假旁路**：仅凭 `game_bypass_charge_flag` 不再让模块退出；必须系统直驱设置=1 且厂商 flag 同步。用户/系统中途关闭原生直驱时模块退出接管；模块自己从 0 开启的租约在退出/恢复时关闭，用户原本开启的不抢、不关。
+- UI 全智能卡片改为“自动匹配电流，游戏自动开系统直驱”；保留满血一键入口。真机已手动验证 `settings_battery_charge_director=1` → `persist.vivo.game_bypass_charge_flag=1` 并可恢复 0；自动游戏触发+电池电流实际下降需插电游戏前台最终确认。
+- 测试：Rust 10+210；selftest PASS=412；Playwright 135/135；Android 29；状态契约与体积见 `docs/ACCEPTANCE.md`。
+
+## v2.5.1 · 系统直驱供电优先（本地候选）
+
+> 本地构建/验证，**不上传 GitHub**；GitHub 仍为 v2.0.0。
+
+- **游戏旁路交给系统直驱供电**：`intelligent`/`daily`/`game` 的 `app_game_mode` 默认从 2 改为 0；全智能仍识别前台游戏并执行 35% 降流/温控，但不再自动写 `game_bypass_charge_flag`。系统“设置 → 电池 → 电池健康与充电 → 直驱供电”或游戏魔盒打开直驱时，官方 `game_bypass` 变为 1，核心按既有原厂旁路让路逻辑暂停接管并还原节点；关闭时继续全智能降温。高级设置的“前台游戏自动旁路”（旧 `app_game_mode=2`）保留为手动选项，默认关。
+- 新安装默认 `app_game_mode=0`（Config::defaults 与 shell 模板同步）；已有配置不强制迁移。全智能卡片文案改为“自动匹配电流，游戏降温；系统直驱”，旧“游戏自动旁路”简单模式不再作为默认。
+- Rust 10+210；selftest PASS=412；Playwright 135/135；Android 29；状态契约通过；体积 10/10。真机/最终明细见 `docs/ACCEPTANCE.md`。
+
+## v2.5.0 · 全智能算法与新手分层（本地候选）
+
+> 本地构建/验证，**不上传 GitHub**；GitHub 仍为 v2.0.0。
+
+- **全智能默认算法**：新增 `intelligent` 场景并由新安装默认使用。`smart` 温度自适应 + `pred_thermal` 温升预测 + board PI + App/game 检测 + BMS 回读共同决定 fcc；不是固定参数预设。`smart_soc_power_cap_mw` 在 SOC80→100% 给 20W→10W 线性电池功率帽（只降不升，实际仍受 BMS/CV）；全智能场景下检测到游戏时优先旁路，旁路不可用时按约 35%（最低 2500mA）限流并保留温控。传感器缺失/未知前台回退保守策略；硬保护/计划/SOC 上限优先。
+- **满血快充与模式**：主界面 7 张卡（全智能/满血快充/均衡/冷静/夜间保养/极速 90%/原厂托管）。满血是显式用户选择，不受全智能场景层与线性帽影响，但硬温控/主板保护仍生效；界面明确引导“想要全程满血选满血快充”，并提示发热。旧 `game` 场景改为降温语义，不再满血。新增 `full/mid/cool/intelligent` 场景，模式切换会重置相关 SOC/应用/预测状态，防止夜间 80% 限制或自动层泄漏到其他模式。
+- **高级设置分层**：设置新增高级模式开关（默认关）。关闭时底栏只有监控/曲线/设置，隐藏自动化/参数页、旧方案弹层的自动/手动/推荐标签，仅显示 7 个模式卡；打开后全部旧能力恢复（含手动预设/自动时段/推荐组合/参数/协议等），隐藏不丢配置。`cbctl` 不受影响。
+- **默认/兼容**：`Config::defaults` 改为 `intelligent`（fcc=fcc_max、smart/app_auto/pred_thermal 默认开）；新安装 shell 模板同步；已有配置不强制迁移；`restore` 保持停用/stock，不误启用全智能。`app_game_mode=0` 现在可持久化，手动模式不再残留自动游戏策略。
+- **旧版本与尾段**：V2307A 的 v1.48.4 stock/高温日志不作为 v2.4/v2.5 回归证据；X300 Pro v2.4 干净实测 80–90% 平均约 19W。不加强制尾段重握手或 BMS 绕过。
+- 测试：Rust cb-core 10 + cbctl 210；selftest PASS=412 FAIL=0；Playwright 135/135；Android 29；状态契约通过；体积见 `docs/ACCEPTANCE.md`。
+
+## v2.4.0 · 反馈修复与安全加固（本地候选）
+
+> 仅本地构建/验证，**不上传 GitHub**；GitHub 仍为 v2.0.0。
+
+- **x300p 80–90% 反复断充**：SOC≥80 同插头周期内，将 90W↔0W、9V→5V、USB 重分类视为涓流/重协商波动，不再像热换头一样反复交回系统；真实拔线/新插头仍正常处理。真实热换头加 90s 冷却；被忽略的 taper 计入稳定性与协议事件 `taper_suppressed`（60s 限频）。保留 v2.3 的 iQOO13 和满电脉冲保护。回放测试覆盖 82–84% 循环序列与真实换头。
+- **主板硬保护不可关闭 + 用户可选板温档（v2.4.0 实测后 撤销强制 66/70℃ 上限）**：`hard_board = 生效门限 - 1.5℃`，不设额外全局强制上限；默认 `board_thr=0` 跟随原厂 DT（DT75℃→735=73.5℃，原厂/满血、不额外提前压温），用户可用现有配置选择 `board_thr=700`（685=68.5℃，均衡）或 `650`（635=63.5℃，冷静），无需新配置键/版本。即使 `temp_guard=0` 也生效并交回系统；`temp_guard` 只控制电池/IC 软保护。`status.bthr` 输出 effective、`status.hard_board` 输出硬门限；参数页/安全说明显示当前板温与硬上限并明确不可关闭。真机长充 69–72℃ 曾出现内核跳电风险，需要更保守时由用户主动选更冷档位。回放覆盖 V2405A 高温重启（83.1℃）与默认 73.5℃/68.5℃/63.5℃ 及回差场景。
+- **充电头诚实识别 + PD 只读能力**：无协议证据时不再标成 STD，改 `UNKNOWN/未知充电器`，不自动套用偏好预设；`protocol.current.adp_inferred_w/adp_source` 仅在可靠 Fixed/PPS APDO 源能力时推断；不拿瞬时 adapter_power 当标称，**推断值只读、不参与控制/不提压**。协议医生增加能力区：适配器标称/推断、实际输入、模块限流/温控上限；未知时明确说明。
+- **原子岛授权退避**：appops 失败后 30 分钟内不再每次刷新都重试，只记一次失败日志；`island preview` 可手动强制重试；`status.island_perm` 反映授权标记。反馈/设置给失败提示和重试入口。不新增权限。
+- **稳定性计数与反馈改进**：sidecar/charge-report/health 顶层新增 `stability`：中断、真实热换头、被抑制 taper、最高板温、跳电风险；报告/健康展示。反馈页加版本闸门（非 v2.4.0 提示先更新，不阻断）、功能自检（期望/回读 fcc、实际功率、lim_who、run/guard）、具体功能/A-B 对比提示；旧核心字段缺失时隐藏。
+- **测试**：Rust cb-core 8 + cbctl 200；后端 selftest PASS=398 FAIL=0（含 board_thr 0/700/650 用户档）；Playwright 122/122（原 106 + 新 16；含截图、axe、i18n、旧核心降级、主板策略选择）；Android 29（无原生改动，回归）；状态契约 98 顶层/5 个 v2 fixture 通过；新增 16 项 UI 测试与热换头/板温/PDO/授权退避/稳定性单元测试。体积见 `docs/ACCEPTANCE.md`。
+- **范围说明**：不实现“自动用流量下载/隐藏流量”整活请求；不承诺 90W“顶满”、不绕过温控/OCP/内核；V2507A/ V2405A/ iQOO13 因无本机设备，以脱敏事件回放 + 用户 v2.4.0 复测验收；X300 Pro 真机长充待实际插线。
+- **A/B 演练隔离**：v9.9.9 失败测试核心已移出 `ChargeBoost-v2.3.0/` 交付目录，单独放在 DSH-Go `ChargeBoost-A-B-drill-测试核心-勿在日用机安装/` 并加警示。
+
+
+## v2.3.0 · 完整版：原生英文与语言同步（本地候选）
+
+> 仅本地构建/真机验证，**不上传 GitHub**；GitHub 仍为 v2.0.0。
+
+- **语言偏好**：WebUI 切换到 English 时同时写入本地语言状态，App 使用 `cb.lang` 偏好并在 App 内强制中/英显示；核心新增 `cbctl ui_lang [zh-CN|en]` 与 `data/ui.lang`（缺失/非法回退 zh-CN，非配置、不进快照/分享码）。同步在旧核心/命令失败时静默降级。
+- **Android 原生英文**：新增 `values-en` 与 `AppLang`，覆盖小组件全部文案/按钮/内容描述、HUD 文本/无障碍/Toast/通知、磁贴、快捷方式（动态标签按偏好刷新；静态 launcher 标签按系统资源 locale）、加载/错误页、文件选择器、App 内提示/充电事件/语音、实况胶囊与 OTA 进度/错误；系统 locale 与 App 偏好隔离，默认仍中文。
+- **核心用户可见文案英文化**：通知（实时功率、满电、SOC/计划、温度护栏、异常慢充、配件异常、插线模式等）、反馈/报告标题与关键标签、诊断导出标题/文件名、UI 现场节、CLI 顶层帮助与常用命令/参数错误；`headtest` 表头等。英文实时通知映射限流源英文标签，数值/单位正确。原始 `cb.log`/历史诊断正文保持中文并在英文报告标注 raw Chinese；`status` 诊断值/部分深层 JSON 错误/深层 OTA 错误等未翻译，清单见 `docs/UI_LANGUAGE.md`。
+- **测试**：Rust 8 + 188；selftest PASS=356（含 ui_lang 读取/写入/非法回退/中文回归/caps native_en）；Playwright 106/106（含语言同步两种模式和旧核心 fallback，axe 零违规）；Android Robolectric 29 项（LanguagePreference 7 条 + 既有）；APK 编译/签名校验通过；`tools/android_ui_check.py` PASS；状态契约 96 顶层/14→15 caps + 真实 status 通过。体积见 ACCEPTANCE。
+- **已知边界**：静态 launcher 短标签跟随系统 locale，不随 App 偏好重写；原始日志/历史正文中文；部分深层诊断/错误未英文化（清单见文档）；失败 A/B 回滚演练与真机全量复测已由 lead 完成（见 docs/ACCEPTANCE.md）；本地候选未上传 GitHub。
+
+
+## v2.2.0 · 智控版：预测温控、应用预设与协议医生（本地候选）
+
+> 仅本地构建/X300 Pro 验证，**不上传 GitHub**；GitHub 仍为 v2.0.0。
+
+- **预测式温控**：新增 `pred_thermal`（默认关）。读取既有电池/IC/板温遥测，依据温升趋势与硬门限余量提前平滑压低 fcc（最多降至基线的 90/80/70/60/50%，下限 2A），只降不升、不修改任何阈值或护栏，数据不足/未充电/关闭时完全回退旧策略；`status.pred` 显示 enabled/active/reason；配置进快照，不进 CB2 分享码。
+- **按应用充电预设**：`data/app_profiles.conf` 保存 `包名=预设`（仅 smart/full/mid/cool；`off` 删除）；`apps set-profile <pkg> <preset|off>`，`apps list` 保留 games/cool 并增加 `profiles` 对象。运行时仅在既有 app_auto/前台/充电/亮屏门控满足时，临时叠加 fcc/cc/smart/iin/vin/htccc_off；不改安全阈值、用户 SOC 上限、充电计划、旁路/温度/计划等配置，离开/拔线/关闭即恢复；与既有 game/cool 行为共存。`status.app_profile` 显示当前生效预设。
+- **协议医生/时间线**：会话 sidecar 增量记录协议事件（插拔/协议/档位/vbus/chgv/adapter_power/重握手/热换头/限流），不增加采样频率；新命令 `cbctl protocol [--json]` 返回 current/events/notes/session（events 升序、上限 64、旧 sidecar 兼容）；WebUI“协议医生”显示当前协议与事件时间线，no_session/no_events/old_record/source_unavailable 等提示本地化。PD 解码仅在可稳定读取时输出 Fixed PDO（lab/medium 置信、校验范围），APDO/PPS 不猜；源不可用以 notes 说明。
+- **测试**：Rust 8 + 183；selftest PASS=343；Playwright 104/104（axe 零违规、旧核心降级、新页面 1.4×）；状态契约 96 顶层字段/53 cfg/14 caps + 真实 status 通过；体积门禁/本地构建见 ACCEPTANCE。 
+- **已知边界**：预测温控为可选实验，真机长充表现待观察；`protocol` 深层 PDO 仅可靠时解码；UI 事件 note 对部分新描述会按 raw 显示（旧核心/缺失说明不影响）；CI/未上传；失败回滚演练在 v2.3。
+
+
+## v2.1.0 · 保养版：出发充电计划、健康档案与配件实验室（本地候选）
+
+> 本版仅在本地构建并在 X300 Pro 真机验证，**暂不上传 GitHub / 不更新线上 update.json / 不创建 GitHub Release**；GitHub 最新公开版本仍为 v2.0.0。
+
+- **出发感知充电计划**：设置/自动化页新增计划卡；可设开始窗口、保留电量（默认 80%）、出发时间、补满提前量、出发星期（位掩码）和“使用下一闹钟”。计划窗口内充到保留电量后停充保持，出发前自动恢复补满；拔线、关闭、高温/护栏、计划补满或无效/不支持时退出并保持原安全与充电行为。`status.plan` 提供状态、来源、时间与原因码；`cbctl plan` 只读，`cbctl plan alarm <epoch>` 供 App/自动化同步下一闹钟；配置键 `plan_enable/plan_hold/plan_lead/plan_start/plan_leave/plan_days/plan_alarm`，进快照/撤销、不进 CB2 分享码。无可用停充节点时显示不支持，不伪报。
+- **Android 下一闹钟桥接**：`WebAppBridge.getNextAlarm()` 返回系统下一闹钟；广播接收器/启动刷新在获得 root 时把下一闹钟秒级时间写入 `/data/adb/chargeboost/plan.alarm`（失败退避/不阻塞）；核心在闹钟有效时优先使用，否则回退手动出发时间。无新危险权限。
+- **电池健康长期档案 + 充电压力分**：新增 `data/health/history.jsonl`（版本化、365 天/2000 条压缩、原子写），只在插线/会话结束/每日最多一次采样，不提高轮询频率；`cbctl health [--json]`、`health clear`、`health_history` 开关。压力分 0–100 参考分（热暴露 0.35 / 高 SOC 0.25 / 吞吐 0.20 / 循环 0.20；温度暴露、SOC 阈值与置信度见 `docs/HEALTH.md`），缺数据降低置信度；WebUI 曲线页健康卡打开档案，展示趋势、分项与清理确认。
+- **充电头/线材实验室与异常提醒**：`charge-report` 每组增加 `baseline`（有效会话≥3/≥5 给出中/高置信度）、`accessory_outliers`、顶层 `anomalies` 与新 finding 码（峰值下降/效率下降/温度上升/样本不足）；报告 sheet 显示基线区间、当前值与证据；`accessory_alert` 默认关，开启后仅在会话结束且置信度足够时通知一次，样本不足不通知。不做主动拉流测试，不推断充电头品牌。
+- **运行时英文字典瘦身**：构建仍校验中英词典一致，但只内联英文运行时词典（中文直接用源文）；词典运行时约 191KB → 107KB，整份 HTML 780,688 → 762,689 B（含 v2.1 新 UI）。新增 UI 文案全部走 i18n。
+- **测试**：Rust `cargo test --workspace` 7 + 155；`bash build.sh test` PASS=316；Playwright 94/94（18 张截图，axe 零违规，含计划/健康/配件/开关/旧核心降级/1.4×/英文）；Android NextAlarm Robolectric 11 项 + 既有 11 项通过；APK 编译检查通过；状态契约 fixtures+真实 v2 status 通过；体积 10/10 通过（详见 `docs/ACCEPTANCE.md` v2.1.0）。
+- **已知边界**：计划 `complete` 为出发后至当天结束/下一窗口开始（较早者）；`plan_days` 可清空为 0（显示未选择出发日）；健康/配件数据仅本地；配件基线包含最新有效会话，阈值见 `docs/HEALTH.md`；后续 v2.3.0 已完成真机失败 OTA 回滚演练；本版未上传 GitHub。
+
 
 ## v2.0.0 · 自动规则/配置安全/报告/OTA A/B/双语与无障碍
 
