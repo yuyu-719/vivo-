@@ -6,8 +6,15 @@
 > 中途出现的多个分支（v1.4.8 / v1.5.9 / v1.6.0 等）是同一作者在不同设备/模型上并行推进的迭代，
 > 最终统一合并到当前主线，版本号连续，不是两套东西。
 
-> **最新：v2.8.6** —— OriginOS 7 / Android 17 免 KO 安全后备通道（`debugfs/pmic-votable/DCHG_FCC`）、低温/高电压防析锂阶梯护栏、拔线/旁路/原厂/卸载全路径清零与适配诊断页同步识别。
-> 详见下方 v2.8.6 条目。
+> **最新：v2.8.7** —— 新增 OriginOS 7 / Android 17 `debugfs` 按需自动挂载，解决 V2408A（SM8750 / 6.6.127）等未预挂载 `debugfs` 机型无法触发免 KO 满血通道的问题。
+> 详见下方 v2.8.7 条目。
+
+## v2.8.7 · OriginOS 7 / Android 17 debugfs 按需自动挂载（V2408A 适配）
+
+- **自动挂载 `debugfs` 激活免 KO 投票器通道**：
+  - 当系统默认未挂载 `debugfs`（如 V2408A / Android 17 / `6.6.127`）时，自动按需挂载 `debugfs` 至 `/sys/kernel/debug`（失败时回退私有目录 `/data/adb/chargeboost/.debugfs`），并即时发现 `pmic-votable/DCHG_FCC` 破除 `USER_FCC_EVENT` 限流；
+  - `fchg_fcc_ma` 写入失败时自动触发一次实时重探，无需等待 `probe.cache` 过期；
+  - 卸载脚本同步遍历所有 `debugfs` 挂载点清零 `force_active=0`，并在清理数据目录前安全卸载私有 `.debugfs` 挂载点。
 
 ## v2.8.6 · OriginOS 7 / Android 17 免 KO 满血支持与防析锂硬件护栏
 
