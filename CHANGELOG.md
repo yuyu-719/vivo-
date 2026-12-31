@@ -6,8 +6,31 @@
 > 中途出现的多个分支（v1.4.8 / v1.5.9 / v1.6.0 等）是同一作者在不同设备/模型上并行推进的迭代，
 > 最终统一合并到当前主线，版本号连续，不是两套东西。
 
-> **最新：v2.8.4** —— 全栈安全与稳定性深度加固（OTA 签名/防砖/互斥锁与干跑边界、看门狗拔线待机零闪存空转、预测温控斜率/低温换算/三通道回差解耦、WebUI XSS 与液态玻璃对比度修复、伴生 App 16 项安全与并发加固），并完整整合 `fchg_fcc_ma` 幽灵回读重激活（彻底根治亮屏 17W 锁死）、`vivo-cap-unlock` 双向联动与 CV 恒压限流雷达防误报。
-> 详见下方 v2.8.4 条目。
+> **最新：v2.8.6** —— OriginOS 7 / Android 17 免 KO 安全后备通道（`debugfs/pmic-votable/DCHG_FCC`）、低温/高电压防析锂阶梯护栏、拔线/旁路/原厂/卸载全路径清零与适配诊断页同步识别。
+> 详见下方 v2.8.6 条目。
+
+## v2.8.6 · OriginOS 7 / Android 17 免 KO 满血支持与防析锂硬件护栏
+
+- **OriginOS 7 / Android 17 免 KO 安全后备通道（`debugfs/pmic-votable/DCHG_FCC`）**：
+  - 自动分级路由：原生 `/sys/class/vfcs_class/fchg_fcc_ma` 正常时继续优先走原厂 `USER_FCC_EVENT` 通道；仅当新系统 `em_authorized` 门禁拦截或节点缺失时，自动扫描 `/proc/mounts` 动态挂载的 `debugfs` 并无缝回退至 `pmic-votable/DCHG_FCC`（兼容 `6.12.81` / `6.6.127` 等最新内核，免 KO、免重启生效）；
+  - **硬件级防析锂三重红线**：电芯温度缺失或 `< 15.0℃` 绝不强制并立即释放；自动区分单/双电芯执行高电压阶梯降流（`4.20V→10.0A` / `4.28V→7.5A` / `4.35V→5.0A`），`≥ 4.42V` 或 `SOC ≥ 92%` 自动释放交回系统走原厂 CV 末端；
+  - **全路径零残留清理**：拔线、满电维护、主动旁路供电、切回纯原厂 `stock`、三传感器过温护栏、断充退避、停止及卸载脚本均立即清零 `force_active=0` 与 `force_val=0`。
+- **诊断与遥测同步完善**：
+  - 适配诊断页（`adapt`）、节点列表（`nodes`）与实时遥测/悬浮功率窗全面识别 `pmic-votable/DCHG_FCC` 后备通道，不再在无 `fchg_fcc_ma` 的 OriginOS 7 机型上误报「缺 FCC 节点」。
+
+## v2.8.5 · V2618A 亏电跳电根治、跨模块 CV 锁、APK 安全与性能优化
+
+- **V2618A（iQOO Neo12 / canoe / Android 17）真机适配与亏电保护**：
+  - **狂暴档恢复硬件深亏电底线**：保留狂暴档取消 1~5% 软预充与 80~100% 尾段缓降，但真实电芯 `< 3.30V` 强制进入严格预充（`fcc <= 2500mA` + 释放 `iin`，回升 `>= 3.35V` 施密特滞回解除），彻底根治低电切狂暴触发 `vfcs: fchg exception` 33 秒死循环倒掉电；
+  - **连续 `fchg exception` 自动退避与限流雷达修复**：120s 内连续捕获 ≥2 次 `fchg exception` 自动进入 60s 安全退避（`fcc <= 2500mA`）；充电中出现 `Discharging`、退避态或卡 5V `fast=0` 时，限流雷达不再误报「正常快充中」；
+  - **CMS IC 温感探测优化**：优先探测 `cms_class/chg_temp` 与 `chg_pmos_temp`，避免在 V2618A 上回退 `thermal_zone` 及反复读取 `charge_sub_temp` 刷屏 `chg_sub_therm channel NULL`。
+- **与 `vivo-cap-unlock` 跨模块联动加固**：
+  - 探测 `vivo_cap_unlock` 时校验 `disable`/`remove` 标记并兼容 `modules_update`，杜绝禁用解容模块后被反向拉活；
+  - 对 CV 写入与还原段加跨模块共享 `flock` 锁 `/data/adb/.vivo_cv.lock`，先写 CV 再打 `mk.cv` 后通知，消除 TOCTOU 覆盖竞态。
+- **伴生 App 与 WebUI 稳定性、安全及性能优化**：
+  - 修复 `WebRootSync` 回滚态（`state=rolled_back`）短路版本号导致后续高版本 APK 无法覆盖内置核心的问题；单 APK 切外部模块前自动停旧 `runtime` 守护进程，并以 `runtime.staging` 原子替换部署；
+  - `WebAppBridge` 全部 OTA 接口补齐同源校验；`OtaUpdater` 增加官方 HTTPS 域名与 GitHub Release 302 资产 CDN 白名单并强制 APK OTA 校验非空 SHA-256；`ShortcutActivity` Android 14+ 改用 `getLaunchedFromPackage()`；移除日志中的 `bgToken` 与相册路径；
+  - `LocalHttpServer` 增加 `index.html` 内存缓存、缺失 Host 拦截与常量时间 `bgToken` 校验；`ChargeWidgetProvider` 去除外部可触发的 `ACTION_REFRESH` 并增加 diff 节流；`FloatingHudService` 收到广播后延后兜底轮询缓解抢锁；`RootShell.execRawBytes` 超时关流回收线程；WebUI 按当前 Tab 懒更新、`localStorage` 10s 节流；`app/build_apk.sh` 升级支持 `aapt2`。
 
 ## v2.8.4 · 全栈安全与稳定性加固、亮屏 17W 根治、解容双向联动与 CV 雷达防误报
 
