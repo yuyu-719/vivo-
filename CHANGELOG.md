@@ -6,8 +6,15 @@
 > 中途出现的多个分支（v1.4.8 / v1.5.9 / v1.6.0 等）是同一作者在不同设备/模型上并行推进的迭代，
 > 最终统一合并到当前主线，版本号连续，不是两套东西。
 
-> **最新：v2.8.8** —— 新增免 KO 自动破除亮屏温控（`INTELL_CHG_EVENT`）与 UFCS 8A 软顶限流机制（`V2509A` 等新系统实测适配），严格绑定 `≥ 22℃` 低温防析锂红线与高电压阶梯保护。
-> 详见下方 v2.8.8 条目。
+> **最新：v2.8.9** —— 恢复并升级高压充电加速（`boost` / `booststop` / `bst_auto`），完整兼容含 `chg_opt` 的 iQOO 12 Pro 及无 `chg_opt` 但具备 `switch_state` / `debug_force_bypass` 的 iQOO 13 等高压快充机型。
+> 详见下方 v2.8.9 条目。
+
+## v2.8.9 · 恢复并升级高压充电加速（适配 iQOO 12 Pro / iQOO 13 等机型）
+
+- **高压充电加速回归并增强兼容**：
+  - 恢复 `cbctl boost` / `cbctl booststop` / `_boost` 后台脉冲序列与 WebUI「高压充电加速」卡片及「插线自动高压加速」开关（默认关闭，与档位争取互斥）；
+  - 放宽机型节点准入：除保留 `cms_class/chg_opt`（iQOO 12 / 12 Pro、Neo9 Pro 等）完整寄存器脉冲外，对无 `chg_opt` 但具备 `switch_state` / `debug_force_bypass` 的 **iQOO 13（V2408A）** 等机型自动跳过 `chg_opt` 并执行 `switch_state` 锁定、旁路脉冲与 `fcc`（含 O7/Android 17 `pmic-votable/DCHG_FCC` 回退）；
+  - 保留全套安全护栏：超温（`bst_bt_stop` / `bst_it_stop`）、高电量（`bst_soc`）、拔线、护栏跳变或手动停止时立即还原全部节点与权限。
 
 ## v2.8.8 · 免 KO 自动破除亮屏 / UFCS 限流（V2509A 适配）
 
