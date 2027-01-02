@@ -1,13 +1,13 @@
 {
-  "version": "v2.8.13",
-  "versionCode": 20813,
+  "version": "v2.8.14",
+  "versionCode": 20814,
   "channel": "stable",
-  "zipUrl": "https://github.com/yuyu-719/vivo-/releases/download/v2.8.13/ChargeBoost-v2.8.13-user-rust-arm64.zip",
-  "apkUrl": "https://github.com/yuyu-719/vivo-/releases/download/v2.8.13/ChargeBoost-v2.8.13.apk",
-  "apkSha256": "4aef288505671610890520e3e596ad9f6ffc2ca8bd0ee6bb716e756676e17ec1",
-  "coreUrl": "https://github.com/yuyu-719/vivo-/releases/download/v2.8.13/ChargeBoost-v2.8.13-core.tar.gz",
-  "coreSha256": "8846a70f990230d8ae1ca50d62c7c5788f3791ea20822894033811725ca6e404",
-  "coreManifestSha256": "31a5a12b19a967d2c95f0b2c578ca200ead462dc4359104ebe65363afaa909be",
+  "zipUrl": "https://github.com/yuyu-719/vivo-/releases/download/v2.8.14/ChargeBoost-v2.8.14-user-rust-arm64.zip",
+  "apkUrl": "https://github.com/yuyu-719/vivo-/releases/download/v2.8.14/ChargeBoost-v2.8.14.apk",
+  "apkSha256": "1f77272a5cecacc65bbe253a656ad0eba99ad3e7a31bdb065b5744a50ab338e9",
+  "coreUrl": "https://github.com/yuyu-719/vivo-/releases/download/v2.8.14/ChargeBoost-v2.8.14-core.tar.gz",
+  "coreSha256": "ae1b85ca9a2f968911b669699468008822d603aaae280c706046bcf67e17d9b4",
+  "coreManifestSha256": "0be2dbf2f20be1681179dc0f76bc363840303c772446d4a53f8dd5e77aa473aa",
   "minUpdaterCode": 20000,
   "changelog": "https://raw.githubusercontent.com/yuyu-719/vivo-/main/CHANGELOG.md"
 }
