@@ -4,7 +4,7 @@
   "channel": "stable",
   "zipUrl": "https://github.com/yuyu-719/vivo-/releases/download/v2.8.14/ChargeBoost-v2.8.14-arm64.zip",
   "apkUrl": "https://github.com/yuyu-719/vivo-/releases/download/v2.8.14/ChargeBoost-v2.8.14.apk",
-  "apkSha256": "2bb9196e77a794deed474d2d98f569dddbcc95d49e4b7e0183648af7f928fbc9",
+  "apkSha256": "cf441dd217ddcb10e6b8e2ac4102bcefee2a1cb798346dd484c9c05373da4b4b",
   "coreUrl": "https://github.com/yuyu-719/vivo-/releases/download/v2.8.14/ChargeBoost-v2.8.14-core.tar.gz",
   "coreSha256": "ae1b85ca9a2f968911b669699468008822d603aaae280c706046bcf67e17d9b4",
   "coreManifestSha256": "0be2dbf2f20be1681179dc0f76bc363840303c772446d4a53f8dd5e77aa473aa",
