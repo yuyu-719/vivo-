@@ -6,8 +6,19 @@
 > 中途出现的多个分支（v1.4.8 / v1.5.9 / v1.6.0 等）是同一作者在不同设备/模型上并行推进的迭代，
 > 最终统一合并到当前主线，版本号连续，不是两套东西。
 
-> **最新：v2.8.11** —— 模块与独立客户端 APK 合包（刷模块自动安装 APK，Recovery 刷入自动开机补装）；`cb-kofix` 新增 14 组 Kprobe 双模 KO 模板（共 28 模板），彻底修复 OriginOS 7 `hks-dfd` 锁死 `/proc/kallsyms` 导致高通/临时 Root 机型报 `no_kallsyms` 的问题；修复正式版 `service.sh` 开机 KO 钩子顺序并增加临时 Root `write_khs` 兜底重试。
-> 详见下方 v2.8.11 条目。
+> **最新：v2.8.12** —— 原生适配高通 OriginOS 7 KO（Phase 1 门禁自动兼容无 `vfcs_misc_core` 平台，Phase 2 独立安全锚点互不阻断）；修复永久 Root `post-fs-data.sh` 早退导致开机未登记 KHS 白名单的关键 Bug；修复 PPS 100W 等低功率压流态下 `DCHG_FCC` 接管 4 秒自我踢下线；`cb-kofix` 新增 `SYS_init_module` 内存直插与全维度 CRC/kCFI 校验；内核页导出日志同步补齐适配抓包。
+> 详见下方 v2.8.12 条目。
+
+## v2.8.12 · 高通 KO 原生适配 · 修复永久 Root 开机 KHS 早退 · 修复 PPS 投票器掉流
+
+- **高通 OriginOS 7 KO 原生适配（32 个 KO 全量重编）**：
+  - Phase 1（`cb_o7_em_unlock`）：遇到无天玑 `vfcs_misc_core` 缓存符号的高通平台时自动跳过缓存同步，直接完成 `em_authorized` 门禁解锁并返回 `RESULT=OK`；
+  - Phase 2（`cb_o7_tune`）：将 `chip / fbon / sp_fbon / bthr / fv` 改为独立安全锚点探测与生效（含还原分支），高通平台即使 `chip` 偏移不同也能继续安全生效亮屏表、主板温度墙与 FV 调参。
+- **修复永久 Root 开机未登记 KHS 白名单（关键修复）**：
+  - 修复正式版 `post-fs-data.sh` 中 `o7/post-fs-data.sh` 位于 `[ -f "$DATA/config.conf" ] && exit 0` 之后导致已配置设备重启后跳过 `write_khs` 登记的问题，iQOO 15T（`V2564A`）等永久 Root 设备重启即可自动登记激活。
+- **修复 PPS 协议 `DCHG_FCC` 4 秒自我踢下线 + 强化 `cb-kofix`**：
+  - 低功率压流态（`< 50W`）下投票器接管后持续保持线性控流，同时完整保留 200W 双电芯防反向限流保护；
+  - `cb-kofix` 新增 `SYS_init_module` 内存直插兜底、`check-compat` 全维度 `struct module`/CRC/kCFI 校验与刷入自动清理旧对齐缓存；内核页「导出诊断日志」同步补齐 `O7_KERNEL_ADAPT_DIAG` 抓包。
 
 ## v2.8.11 · 模块+APK 自动合包 · 28 模板 Kprobe 优先对齐（修复 O7 临时 Root `no_kallsyms`）
 
