@@ -6,8 +6,20 @@
 > 中途出现的多个分支（v1.4.8 / v1.5.9 / v1.6.0 等）是同一作者在不同设备/模型上并行推进的迭代，
 > 最终统一合并到当前主线，版本号连续，不是两套东西。
 
-> **最新：v2.8.10** —— 正式集成 OriginOS 7 一次性可逆双 KO 与自研 `cb-kofix` 14 模板机端自动对齐，新增极简一键内核情景与主板硬门限双边联动，统一 5 档功率档位，修复免 KO 投票器震荡、200W 双电芯反向限流、浅色切换闪屏与偶发断连。
-> 详见下方 v2.8.10 条目。
+> **最新：v2.8.11** —— 模块与独立客户端 APK 合包（刷模块自动安装 APK，Recovery 刷入自动开机补装）；`cb-kofix` 新增 14 组 Kprobe 双模 KO 模板（共 28 模板），彻底修复 OriginOS 7 `hks-dfd` 锁死 `/proc/kallsyms` 导致高通/临时 Root 机型报 `no_kallsyms` 的问题；修复正式版 `service.sh` 开机 KO 钩子顺序并增加临时 Root `write_khs` 兜底重试。
+> 详见下方 v2.8.11 条目。
+
+## v2.8.11 · 模块+APK 自动合包 · 28 模板 Kprobe 优先对齐（修复 O7 临时 Root `no_kallsyms`）
+
+- **模块与独立客户端 APK 合包**：
+  - `ChargeBoost-v2.8.11-arm64.zip` 现已内置独立客户端 `app/ChargeBoost.apk`；刷入模块时自动静默安装桌面客户端，Recovery 刷入则自动排入下次开机进入桌面后补装，省去单独下载安装 APK 的步骤。
+- **`cb-kofix` 升级至 28 模板（Kprobe 双模优先对齐）**：
+  - 新增 14 组 Kprobe 双模 KO 模板并内置 Android 6.12 / 6.6 GKI 冻结 KMI CRC，在内核态直接通过 `register_kprobe` 解析 `kallsyms_lookup_name`；
+  - 彻底解决 OriginOS 7 `hks-dfd` 强制锁死 `kptr_restrict=2` 导致 `V2546A` 等高通 / 临时 Root 机型自动对齐后报 `RESULT=SKIP reason=no_kallsyms` 的问题；
+  - 升级刷入时自动刷新旧版 No-Kprobe 对齐缓存，无需手动清理。
+- **开机与临时 Root 稳定性修复**：
+  - 修复正式版 `service.sh` 中 O7 KO 启动钩子位于 `exec cbctl boot` 之后导致开机未触发的问题；
+  - 新增临时 Root 遇 `Operation not permitted` 时自动补跑 `write_khs` 兜底重试；一键反馈诊断包继续内置未适配内核自动抓包。
 
 ## v2.8.10 · O7 可逆双 KO 正式合入 · 极简一键情景 · 投票器平滑控流
 
