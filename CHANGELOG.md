@@ -6,8 +6,18 @@
 > 中途出现的多个分支（v1.4.8 / v1.5.9 / v1.6.0 等）是同一作者在不同设备/模型上并行推进的迭代，
 > 最终统一合并到当前主线，版本号连续，不是两套东西。
 
-> **最新：v2.8.14** —— 投票器曲线重构为「SOC 电量百分比主控直线 + 出厂 `vfloat` 过压硬兜底」，彻底消除大电流内阻压升（4.2V~4.4V）导致的提前降流与硅碳双电芯 16W↔65W 反复横跳；新增 `DCHG_FCC` 硬件协议上限读取（尊重 `ADAPTER_POWER_EVENT` / `CABLE_POWER_EVENT` / `PROTOCOL_POWER_IBUS` 与单电芯 PPS ≤100W 14.5A 兜底），根治 PPS 100W 充电头 OCP 跳电重启，实现 0%~70% 满血稳态直线。
-> 详见下方 v2.8.14 条目。
+> **最新：v2.8.15** —— 普通版独立 APK 正式内置完整「内核」页与 28 模板双模 KO（全 `.html` 自动注入安全区与桥接）；修复临时 Root 跨重启因旧 `khs.log` 跳过在线补跑 `write_khs` 的问题（改为按当次开机 `khs.boot_id` 精确判定）；升级双端 `customize.sh` 与 `WebRootSync` 支持临时 Root 免重启 `o7/` 整目录热同步与旧看门狗自动重启；同步修复一体包打包 `cbctl` 取值源，确保双端二进制 100% 一致。
+> 详见下方 v2.8.15 条目。
+
+## v2.8.15 · 独立 APK 内置完整内核页 · 临时 Root 免重启热生效与 KHS 自动补跑
+
+- **普通版独立 APK 内置完整 `o7/` 内核页**：
+  - `ChargeBoost-v2.8.15.apk` 现已内置 `o7.html`、顶部「充电 / 内核」标签、`cb-kofix` 与 28 模板双模 KO，`LocalHttpServer` 对所有 `.html` 页面注入状态栏安全区与原生桥接；
+  - GitHub Release 统一提供完整一体包与内置内核页的独立 APK，杜绝下错无内核页精简包。
+- **临时 Root 免重启全链路加固**：
+  - KHS 登记状态改为按当次开机 `boot_id`（`khs.boot_id`）判定，彻底修复临时 Root 重启后再获取 Root 时因残留旧 `khs.log` 跳过在线补跑 `write_khs` 导致 `insmod phase1 blocked` 的问题；
+  - `customize.sh` 与 `WebRootSync.java` 在开机态覆盖安装时自动按 `wd.pid` 清理旧看门狗、整目录同步 `o7/`（保留原 `config.conf`）并无缝拉起新版守护进程。
+- **构建防呆**：一体包构建脚本改为直接从 Cargo release 产物复制 `cbctl` 并做字节级一致校验。
 
 ## v2.8.14 · SOC 主控满血直线 · 硅碳动态 vfloat 护栏 · PPS 防 OCP 跳电
 
